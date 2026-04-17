@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FamilyNAS — Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Courier New', monospace;
+            min-height: 100vh;
+            background: #0a0e1a;
+            color: #e0e0e0;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Animated background */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: 
+                radial-gradient(circle at 20% 50%, rgba(0, 120, 212, 0.15) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(118, 75, 162, 0.12) 0%, transparent 50%),
+                radial-gradient(circle at 40% 20%, rgba(0, 180, 240, 0.08) 0%, transparent 40%);
+            animation: drift 20s ease-in-out infinite;
+            z-index: 0;
+        }
+
+        @keyframes drift {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            33% { transform: translate(30px, -30px) scale(1.1); }
+            66% { transform: translate(-20px, 20px) scale(0.9); }
+        }
+
+        /* Floating particles */
+        .particle {
+            position: fixed;
+            width: 2px;
+            height: 2px;
+            background: rgba(0, 180, 240, 0.4);
+            border-radius: 50%;
+            pointer-events: none;
+            animation: float 15s infinite;
+            z-index: 1;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0) translateX(0); opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { transform: translateY(-100vh) translateX(100px); opacity: 0; }
+        }
+
+        .desktop {
+            position: relative;
+            z-index: 10;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        /* Terminal window */
+        .terminal {
+            background: rgba(10, 15, 25, 0.95);
+            border: 1px solid rgba(0, 180, 240, 0.3);
+            border-radius: 12px;
+            box-shadow: 
+                0 0 60px rgba(0, 120, 212, 0.2),
+                0 20px 80px rgba(0, 0, 0, 0.6),
+                inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            overflow: hidden;
+            max-width: 1400px;
+            margin: 0 auto;
+            animation: terminalBoot 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes terminalBoot {
+            0% { opacity: 0; transform: scale(0.95) rotateX(5deg); }
+            100% { opacity: 1; transform: scale(1) rotateX(0); }
+        }
+
+        /* Terminal header */
+        .terminal-header {
+            background: linear-gradient(180deg, rgba(20, 25, 35, 0.9), rgba(15, 20, 30, 0.95));
+            padding: 12px 16px;
+            border-bottom: 1px solid rgba(0, 180, 240, 0.2);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .terminal-dots {
+            display: flex;
+            gap: 8px;
+        }
+
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .dot.red { background: #ff5f56; box-shadow: 0 0 10px rgba(255, 95, 86, 0.5); }
+        .dot.yellow { background: #ffbd2e; box-shadow: 0 0 10px rgba(255, 189, 46, 0.5); }
+        .dot.green { background: #27c93f; box-shadow: 0 0 10px rgba(39, 201, 63, 0.5); }
+
+        .terminal-title {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .terminal-user {
+            margin-left: auto;
+            font-size: 12px;
+            color: #00b4f0;
+        }
+
+        .terminal-user span {
+            color: #27c93f;
+        }
+
+        .terminal-clock {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.4);
+            padding-left: 12px;
+            border-left: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .logout-btn {
+            background: rgba(255, 95, 86, 0.2);
+            border: 1px solid rgba(255, 95, 86, 0.4);
+            border-radius: 4px;
+            padding: 4px 12px;
+            font-size: 11px;
+            color: #ff8a80;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            transition: all 0.2s;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .logout-btn:hover {
+            background: rgba(255, 95, 86, 0.3);
+            box-shadow: 0 0 15px rgba(255, 95, 86, 0.4);
+        }
+
+        /* Command bar */
+        .command-bar {
+            background: rgba(0, 0, 0, 0.4);
+            padding: 12px 16px;
+            border-bottom: 1px solid rgba(0, 180, 240, 0.15);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .cmd-btn {
+            background: rgba(0, 180, 240, 0.1);
+            border: 1px solid rgba(0, 180, 240, 0.3);
+            border-radius: 4px;
+            padding: 6px 14px;
+            font-size: 12px;
+            color: #00b4f0;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .cmd-btn:hover {
+            background: rgba(0, 180, 240, 0.2);
+            box-shadow: 0 0 15px rgba(0, 180, 240, 0.3);
+        }
+
+        .cmd-btn.primary {
+            background: linear-gradient(135deg, #00b4f0, #0078d4);
+            border-color: rgba(0, 180, 240, 0.5);
+            color: white;
+        }
+
+        .cmd-btn.primary:hover {
+            box-shadow: 0 0 20px rgba(0, 180, 240, 0.5);
+        }
+
+        /* Path display */
+        .path-display {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(0, 180, 240, 0.2);
+            border-radius: 4px;
+            padding: 6px 12px;
+            font-size: 12px;
+            color: #27c93f;
+            min-width: 200px;
+        }
+
+        .path-display::before {
+            content: '$ ';
+            color: #00b4f0;
+        }
+
+        /* Terminal body */
+        .terminal-body {
+            padding: 20px;
+            min-height: 500px;
+        }
+
+        /* Section title */
+        .section-title {
+            font-size: 11px;
+            color: #00b4f0;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(0, 180, 240, 0.2);
+        }
+
+        .section-title::before {
+            content: '> ';
+            color: #27c93f;
+        }
+
+        /* File table */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 30px;
+        }
+
+        thead th {
+            text-align: left;
+            padding: 10px 12px;
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.5);
+            border-bottom: 1px solid rgba(0, 180, 240, 0.2);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        tbody tr {
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            transition: all 0.2s;
+        }
+
+        tbody tr:hover {
+            background: rgba(0, 180, 240, 0.1);
+        }
+
+        td {
+            padding: 12px;
+            font-size: 13px;
+        }
+
+        .td-icon {
+            width: 30px;
+            text-align: center;
+        }
+
+        .td-filename {
+            color: #e0e0e0;
+        }
+
+        .td-filename a {
+            color: #00b4f0;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+
+        .td-filename a:hover {
+            color: #27c93f;
+            text-shadow: 0 0 10px rgba(39, 201, 63, 0.5);
+        }
+
+        .td-size, .td-owner {
+            color: rgba(255, 255, 255, 0.4);
+            font-size: 12px;
+        }
+
+        .td-actions {
+            display: flex;
+            gap: 6px;
+            justify-content: flex-end;
+        }
+
+        .btn-sm {
+            background: rgba(0, 180, 240, 0.1);
+            border: 1px solid rgba(0, 180, 240, 0.3);
+            border-radius: 3px;
+            padding: 4px 10px;
+            font-size: 11px;
+            color: #00b4f0;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            transition: all 0.2s;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .btn-sm:hover {
+            background: rgba(0, 180, 240, 0.2);
+            box-shadow: 0 0 10px rgba(0, 180, 240, 0.3);
+        }
+
+        .btn-sm.danger {
+            background: rgba(255, 95, 86, 0.1);
+            border-color: rgba(255, 95, 86, 0.3);
+            color: #ff8a80;
+        }
+
+        .btn-sm.danger:hover {
+            background: rgba(255, 95, 86, 0.2);
+            box-shadow: 0 0 10px rgba(255, 95, 86, 0.3);
+        }
+
+        /* Empty state */
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: rgba(255, 255, 255, 0.3);
+            font-size: 13px;
+        }
+
+        .empty-state::before {
+            content: '[ EMPTY ]';
+            display: block;
+            font-size: 16px;
+            color: #00b4f0;
+            margin-bottom: 10px;
+        }
+
+        /* Status bar */
+        .status-bar {
+            background: rgba(0, 0, 0, 0.4);
+            padding: 12px 16px;
+            border-top: 1px solid rgba(0, 180, 240, 0.15);
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.4);
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #27c93f;
+            box-shadow: 0 0 10px rgba(39, 201, 63, 0.6);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Storage stats */
+        .storage-stats {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            margin-left: auto;
+        }
+
+        .storage-item {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .storage-label {
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.5);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .storage-bar {
+            width: 120px;
+            height: 6px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 3px;
+            overflow: hidden;
+            border: 1px solid rgba(0, 180, 240, 0.2);
+        }
+
+        .storage-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00b4f0, #27c93f);
+            border-radius: 2px;
+            transition: width 0.3s;
+            box-shadow: 0 0 10px rgba(0, 180, 240, 0.5);
+        }
+
+        .storage-fill.warning {
+            background: linear-gradient(90deg, #ffbd2e, #ff8a00);
+            box-shadow: 0 0 10px rgba(255, 189, 46, 0.5);
+        }
+
+        .storage-fill.danger {
+            background: linear-gradient(90deg, #ff5f56, #c0392b);
+            box-shadow: 0 0 10px rgba(255, 95, 86, 0.5);
+        }
+
+        .storage-text {
+            font-size: 10px;
+            color: #00b4f0;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.open {
+            display: flex;
+        }
+
+        .modal-backdrop {
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(8px);
+        }
+
+        .modal-content {
+            position: relative;
+            z-index: 1;
+            width: 500px;
+            max-width: 90vw;
+            background: rgba(10, 15, 25, 0.98);
+            border: 1px solid rgba(0, 180, 240, 0.3);
+            border-radius: 12px;
+            box-shadow: 0 0 60px rgba(0, 120, 212, 0.3);
+            animation: terminalBoot 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .modal-header {
+            background: linear-gradient(180deg, rgba(20, 25, 35, 0.9), rgba(15, 20, 30, 0.95));
+            padding: 12px 16px;
+            border-bottom: 1px solid rgba(0, 180, 240, 0.2);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .modal-body {
+            padding: 24px;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+            margin-bottom: 8px;
+        }
+
+        .form-label::before {
+            content: '> ';
+            color: #00b4f0;
+        }
+
+        input[type="text"],
+        input[type="file"] {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(0, 180, 240, 0.3);
+            border-radius: 4px;
+            padding: 10px 12px;
+            font-size: 13px;
+            color: #fff;
+            font-family: 'Courier New', monospace;
+            outline: none;
+            transition: all 0.3s;
+        }
+
+        input[type="text"]:focus {
+            border-color: #00b4f0;
+            box-shadow: 0 0 20px rgba(0, 180, 240, 0.3);
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            cursor: pointer;
+        }
+
+        .file-input-label {
+            display: block;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(0, 180, 240, 0.3);
+            border-radius: 4px;
+            padding: 10px 12px;
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.5);
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .file-input-label:hover {
+            border-color: #00b4f0;
+            background: rgba(0, 180, 240, 0.1);
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+            cursor: pointer;
+        }
+
+        input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            accent-color: #00b4f0;
+        }
+
+        .modal-footer {
+            padding: 16px 24px;
+            border-top: 1px solid rgba(0, 180, 240, 0.15);
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+
+        .btn-cancel {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            padding: 8px 16px;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            transition: all 0.2s;
+        }
+
+        .btn-cancel:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .btn-submit {
+            background: linear-gradient(135deg, #00b4f0, #0078d4);
+            border: 1px solid rgba(0, 180, 240, 0.5);
+            border-radius: 4px;
+            padding: 8px 16px;
+            font-size: 12px;
+            color: white;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            transition: all 0.2s;
+        }
+
+        .btn-submit:hover {
+            box-shadow: 0 0 20px rgba(0, 180, 240, 0.5);
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .desktop {
+                padding: 10px;
+            }
+
+            .terminal-body {
+                padding: 12px;
+            }
+
+            .td-owner, .td-size {
+                display: none;
+            }
+
+            .command-bar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .path-display {
+                order: -1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Floating particles -->
+    <div class="particle" style="left: 10%; animation-delay: 0s;"></div>
+    <div class="particle" style="left: 20%; animation-delay: 2s;"></div>
+    <div class="particle" style="left: 30%; animation-delay: 4s;"></div>
+    <div class="particle" style="left: 40%; animation-delay: 1s;"></div>
+    <div class="particle" style="left: 50%; animation-delay: 3s;"></div>
+    <div class="particle" style="left: 60%; animation-delay: 5s;"></div>
+    <div class="particle" style="left: 70%; animation-delay: 2.5s;"></div>
+    <div class="particle" style="left: 80%; animation-delay: 4.5s;"></div>
+    <div class="particle" style="left: 90%; animation-delay: 1.5s;"></div>
+
+    <div class="desktop">
+        <div class="terminal">
+            <!-- Terminal header -->
+            <div class="terminal-header">
+                <div class="terminal-dots">
+                    <div class="dot red"></div>
+                    <div class="dot yellow"></div>
+                    <div class="dot green"></div>
+                </div>
+                <div class="terminal-title">familynas@home:~/files</div>
+                <div class="terminal-user">user: <span>{{.Username}}</span></div>
+                <div class="terminal-clock" id="clock">--:--</div>
+                <a href="/logout" class="logout-btn">[ EXIT ]</a>
+            </div>
+
+            <!-- Command bar -->
+            <div class="command-bar">
+                <button class="cmd-btn primary" onclick="openUploadModal()">↑ UPLOAD</button>
+                <button class="cmd-btn" onclick="openFolderModal()">+ NEW FOLDER</button>
+                {{if .CurrentPath}}
+                <button class="cmd-btn" onclick="window.location.href='/dashboard?path={{.ParentPath}}&shared={{.IsShared}}'">← BACK</button>
+                {{end}}
+                <button class="cmd-btn" onclick="window.location.href='/dashboard'">🏠 HOME</button>
+                <button class="cmd-btn" onclick="window.location.href='/dashboard?shared=true'">🔗 SHARED</button>
+                <div class="path-display">{{if .CurrentPath}}{{.CurrentPath}}{{else}}~{{end}}</div>
+            </div>
+
+            <!-- Terminal body -->
+            <div class="terminal-body">
+                <!-- Private Files -->
+                {{if not .IsShared}}
+                <div class="section-title">Private Files</div>
+                {{if .PrivateFiles}}
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width:30px"></th>
+                            <th>NAME</th>
+                            <th>SIZE</th>
+                            <th style="text-align:right">ACTIONS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{range .PrivateFiles}}
+                        <tr>
+                            <td class="td-icon">{{if .IsFolder}}📁{{else}}📄{{end}}</td>
+                            <td class="td-filename">
+                                {{if .IsFolder}}
+                                    <a href="/dashboard?path={{$.CurrentPath}}/{{.Filename}}&shared=false">{{.Filename}}</a>
+                                {{else}}
+                                    {{.Filename}}
+                                {{end}}
+                            </td>
+                            <td class="td-size">{{if .IsFolder}}—{{else}}{{.Size}} B{{end}}</td>
+                            <td>
+                                <div class="td-actions">
+                                    {{if not .IsFolder}}
+                                    <a href="/preview/{{.Filename}}" class="btn-sm">VIEW</a>
+                                    <a href="/download/{{.Filename}}" class="btn-sm">↓ DL</a>
+                                    {{end}}
+                                    <button onclick="deleteFile('{{.Filename}}')" class="btn-sm danger">DEL</button>
+                                </div>
+                            </td>
+                        </tr>
+                        {{end}}
+                    </tbody>
+                </table>
+                {{else}}
+                <div class="empty-state">No files found. Upload something to get started.</div>
+                {{end}}
+                {{end}}
+
+                <!-- Shared Files -->
+                {{if .IsShared}}
+                <div class="section-title">Shared Files</div>
+                {{if .SharedFiles}}
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width:30px"></th>
+                            <th>NAME</th>
+                            <th>OWNER</th>
+                            <th>SIZE</th>
+                            <th style="text-align:right">ACTIONS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{range .SharedFiles}}
+                        <tr>
+                            <td class="td-icon">{{if .IsFolder}}📁{{else}}📄{{end}}</td>
+                            <td class="td-filename">
+                                {{if .IsFolder}}
+                                    <a href="/dashboard?path={{$.CurrentPath}}/{{.Filename}}&shared=true">{{.Filename}}</a>
+                                {{else}}
+                                    {{.Filename}}
+                                {{end}}
+                            </td>
+                            <td class="td-owner">{{.Owner}}</td>
+                            <td class="td-size">{{if .IsFolder}}—{{else}}{{.Size}} B{{end}}</td>
+                            <td>
+                                <div class="td-actions">
+                                    {{if not .IsFolder}}
+                                    <a href="/preview/{{.Filename}}" class="btn-sm">VIEW</a>
+                                    <a href="/download/{{.Filename}}" class="btn-sm">↓ DL</a>
+                                    {{end}}
+                                </div>
+                            </td>
+                        </tr>
+                        {{end}}
+                    </tbody>
+                </table>
+                {{else}}
+                <div class="empty-state">No shared files yet.</div>
+                {{end}}
+                {{end}}
+            </div>
+
+            <!-- Status bar -->
+            <div class="status-bar">
+                <div class="status-dot"></div>
+                <span>CONNECTED</span>
+                <span>FamilyNAS v1.0</span>
+                
+                <div class="storage-stats">
+                    {{if .TotalStorage}}
+                    <div class="storage-item">
+                        <div class="storage-label">Total Storage</div>
+                        <div class="storage-bar">
+                            <div class="storage-fill {{if gt .TotalUsagePercent 90}}danger{{else if gt .TotalUsagePercent 75}}warning{{end}}" style="width: {{.TotalUsagePercent}}%"></div>
+                        </div>
+                        <div class="storage-text">{{.TotalUsed}} / {{.TotalStorage}}</div>
+                    </div>
+                    {{end}}
+                    
+                    {{if .UserStorage}}
+                    <div class="storage-item">
+                        <div class="storage-label">Your Storage</div>
+                        <div class="storage-bar">
+                            <div class="storage-fill {{if gt .UserUsagePercent 90}}danger{{else if gt .UserUsagePercent 75}}warning{{end}}" style="width: {{.UserUsagePercent}}%"></div>
+                        </div>
+                        <div class="storage-text">{{.UserUsed}} / {{.UserStorage}}</div>
+                    </div>
+                    {{end}}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Upload Modal -->
+    <div class="modal" id="upload-modal">
+        <div class="modal-backdrop" onclick="closeModal('upload-modal')"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="terminal-dots">
+                    <div class="dot red"></div>
+                    <div class="dot yellow"></div>
+                    <div class="dot green"></div>
+                </div>
+                <div class="terminal-title">upload_file</div>
+            </div>
+            <form method="POST" action="/upload" enctype="multipart/form-data">
+                <input type="hidden" name="current_path" value="{{.CurrentPath}}">
+                {{if .IsShared}}<input type="hidden" name="shared" value="true">{{end}}
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label class="form-label">select file</label>
+                        <div class="file-input-wrapper">
+                            <label class="file-input-label" id="file-label">
+                                <span id="file-name">Click to browse...</span>
+                                <input type="file" name="file" required id="file-input">
+                            </label>
+                        </div>
+                    </div>
+                    {{if not .IsShared}}
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="shared" value="true">
+                        Upload to shared folder
+                    </label>
+                    {{end}}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancel" onclick="closeModal('upload-modal')">CANCEL</button>
+                    <button type="submit" class="btn-submit">[ UPLOAD ]</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Folder Modal -->
+    <div class="modal" id="folder-modal">
+        <div class="modal-backdrop" onclick="closeModal('folder-modal')"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="terminal-dots">
+                    <div class="dot red"></div>
+                    <div class="dot yellow"></div>
+                    <div class="dot green"></div>
+                </div>
+                <div class="terminal-title">create_folder</div>
+            </div>
+            <form method="POST" action="/create-folder">
+                <input type="hidden" name="current_path" value="{{.CurrentPath}}">
+                {{if .IsShared}}<input type="hidden" name="shared" value="true">{{end}}
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label class="form-label">folder name</label>
+                        <input type="text" name="foldername" placeholder="my_folder" required>
+                    </div>
+                    {{if not .IsShared}}
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="shared" value="true">
+                        Create in shared folder
+                    </label>
+                    {{end}}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancel" onclick="closeModal('folder-modal')">CANCEL</button>
+                    <button type="submit" class="btn-submit">[ CREATE ]</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Clock
+        function updateClock() {
+            const now = new Date();
+            const time = now.toLocaleTimeString('en-US', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+            document.getElementById('clock').textContent = time;
+        }
+        updateClock();
+        setInterval(updateClock, 1000);
+
+        // Modals
+        function openUploadModal() {
+            document.getElementById('upload-modal').classList.add('open');
+        }
+
+        function openFolderModal() {
+            document.getElementById('folder-modal').classList.add('open');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.remove('open');
+        }
+
+        // File input
+        const fileInput = document.getElementById('file-input');
+        const fileName = document.getElementById('file-name');
+        if (fileInput && fileName) {
+            fileInput.addEventListener('change', () => {
+                fileName.textContent = fileInput.files[0]?.name || 'Click to browse...';
+            });
+        }
+
+        // Delete file
+        function deleteFile(filename) {
+            if (confirm('Delete ' + filename + '?')) {
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = '/delete/' + filename;
+                document.body.appendChild(form);
+                form.submit();
+            }
+        }
+
+        // Escape key closes modals
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.modal.open').forEach(m => m.classList.remove('open'));
+            }
+        });
+    </script>
+</body>
+</html>

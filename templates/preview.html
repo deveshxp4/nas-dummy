@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Preview - {{.Filename}}</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>FamilyNAS</h1>
+            <a href="/dashboard" class="btn-back">Back to Dashboard</a>
+        </header>
+
+        <section class="preview-section">
+            <h2>{{.Filename}}</h2>
+            
+            {{if eq .Type "unknown"}}
+            <p>Preview not available for this file type.</p>
+            <a href="/download/{{.Filename}}" class="btn-action">Download File</a>
+            {{end}}
+        </section>
+    </div>
+</body>
+</html>
